@@ -13,7 +13,7 @@ dependencies = [
 [tool.flet]
 org = "com.stayfinder.khamgaon"
 product = "StayFinder Khamgaon"
-module = "SF315_5"
+module = "main"
 assets_dir = "."
 
 [tool.flet.android]
