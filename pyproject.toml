@@ -1,1 +1,28 @@
+[project]
+name = "stayfinder-khamgaon"
+version = "0.1.0"
+description = "StayFinder Khamgaon room and hostel listing app"
+requires-python = ">=3.11"
+dependencies = [
+  "flet>=1.0.0",
+  "supabase>=2.0.0",
+  "openpyxl>=3.1.0",
+  "pillow>=10.0.0",
+]
+
+[tool.flet]
+org = "com.stayfinder.khamgaon"
+product = "StayFinder Khamgaon"
 module = "SF315_5"
+assets_dir = "."
+
+[tool.flet.android]
+icon = "StayFinder_Khamgaon_Logo.png"
+adaptive_icon_background = "#10B981"
+permissions = [
+  "android.permission.INTERNET",
+  "android.permission.CAMERA",
+  "android.permission.ACCESS_FINE_LOCATION",
+  "android.permission.ACCESS_COARSE_LOCATION",
+  "android.permission.READ_MEDIA_IMAGES",
+]
