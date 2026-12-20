@@ -1,28 +1,39 @@
 [project]
 name = "stayfinder-khamgaon"
-version = "0.1.0"
-description = "StayFinder Khamgaon room and hostel listing app"
-requires-python = ">=3.11"
+version = "1.0.0"
+description = "StayFinder Khamgaon - Room and Hostel Finder App"
+requires-python = ">=3.10"
 dependencies = [
-  "flet>=1.0.0",
-  "supabase>=2.0.0",
-  "openpyxl>=3.1.0",
-  "pillow>=10.0.0",
+    "flet",
+    "supabase",
+    "openpyxl",
+    "pillow",
 ]
 
 [tool.flet]
-org = "com.stayfinder.khamgaon"
+org = "com.stayfinder"
 product = "StayFinder Khamgaon"
+company = "StayFinder Khamgaon"
+copyright = "Copyright (C) 2026 StayFinder Khamgaon"
+
+[tool.flet.app]
+# तुमच्या मुख्य Python फाईलचे नाव main.py असावे (किंवा SF315_8.py चे नाव बदलून main.py करा)
+path = "."
 module = "main"
-assets_dir = "assets"
 
 [tool.flet.android]
-icon = "StayFinder_Khamgaon_Logo.png"
-adaptive_icon_background = "#131924"
-permissions = [
-  "android.permission.INTERNET",
-  "android.permission.CAMERA",
-  "android.permission.ACCESS_FINE_LOCATION",
-  "android.permission.ACCESS_COARSE_LOCATION",
-  "android.permission.READ_MEDIA_IMAGES",
-]
+# Android ॲप आयकॉन (assets फोल्डरमधील तुमचा लोगो)
+icon = "assets/StayFinder_Khamgaon_Logo.png"
+adaptive_icon_background = "#0A0E14"
+adaptive_icon_foreground = "assets/StayFinder_Khamgaon_Logo.png"
+
+# Android "While using the app" परमिशन
+[tool.flet.android.permission]
+"android.permission.INTERNET" = true
+"android.permission.CAMERA" = true
+"android.permission.ACCESS_FINE_LOCATION" = true
+"android.permission.ACCESS_COARSE_LOCATION" = true
+
+[tool.flet.android.feature]
+"android.hardware.camera" = false
+"android.hardware.camera.autofocus" = false
