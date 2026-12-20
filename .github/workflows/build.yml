@@ -16,16 +16,40 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Flet CLI & dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          which flet || find / -name flet 2>/dev/null || true
+
+      - name: Prepare app icon path
+        run: |
+          mkdir -p assets
+          if [ -f "StayFinder_Khamgaon_Logo.png" ] && [ ! -f "assets/stayfinder_app_icon.png" ]; then
+            cp "StayFinder_Khamgaon_Logo.png" "assets/stayfinder_app_icon.png"
+          fi
+          ls -la assets
+
       - name: Build Android APK
         uses: flet-dev/flet-build-action@v1
         with:
           target: apk
-          runner-python-version: "3.14"
-          bundled-python-version: "3.14"
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
           build-number: ${{ github.run_number }}
+
+      - name: Verify APK output
+        run: |
+          ls -la build/apk/ || true
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: stayfinder-android-apk
           path: build/apk/*.apk
+          if-no-files-found: error
