@@ -18,7 +18,7 @@ assets_dir = "assets"
 
 [tool.flet.android]
 icon = "StayFinder_Khamgaon_Logo.png"
-adaptive_icon_background = "#FFFFFF"
+adaptive_icon_background = "#131924"
 permissions = [
   "android.permission.INTERNET",
   "android.permission.CAMERA",
