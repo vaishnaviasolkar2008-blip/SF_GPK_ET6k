@@ -1,57 +1,79 @@
-name: Build StayFinder APK
+name: Build StayFinder Android APK
 
 on:
-  workflow_dispatch:
   push:
-    branches: [ main ]
-
-concurrency:
-  group: stayfinder-apk-${{ github.ref }}
-  cancel-in-progress: true
+    branches: [ main, master ]
+  workflow_dispatch:
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: "3.11"
 
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
 
-      - name: Ensure icon exists in assets
+      - name: Set up Java (JDK 17)
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Ensure StayFinder Logo & Entry File
         run: |
           mkdir -p assets
-          if [ ! -f "assets/StayFinder_Khamgaon_Logo.png" ] && [ -f "StayFinder_Khamgaon_Logo.png" ]; then
-            cp -f "StayFinder_Khamgaon_Logo.png" "assets/StayFinder_Khamgaon_Logo.png"
+
+          # जर main.py नसेल आणि SF315_8.py असेल तर main.py म्हणून कॉपी करेल
+          if [ ! -f "main.py" ] && [ -f "SF315_8.py" ]; then
+            cp SF315_8.py main.py
           fi
-          if [ -f "assets/StayFinder_Khamgaon_Logo.png" ] && [ ! -f "assets/stayfinder_app_icon.png" ]; then
-            cp -f "assets/StayFinder_Khamgaon_Logo.png" "assets/stayfinder_app_icon.png"
+
+          # StayFinder चा लोगो शोधून तो Flet साठी आवश्यक सर्व नावांनी स्टिक करेल
+          if [ -f "assets/StayFinder_Khamgaon_Logo.png" ]; then
+            LOGO_SRC="assets/StayFinder_Khamgaon_Logo.png"
+          elif [ -f "assets/stayfinder_app_icon.png" ]; then
+            LOGO_SRC="assets/stayfinder_app_icon.png"
+          elif [ -f "StayFinder_Khamgaon_Logo.png" ]; then
+            LOGO_SRC="StayFinder_Khamgaon_Logo.png"
+          elif [ -f "stayfinder_app_icon.png" ]; then
+            LOGO_SRC="stayfinder_app_icon.png"
+          else
+            echo "ERROR: StayFinder logo PNG सापडला नाही! कृपया assets/StayFinder_Khamgaon_Logo.png अपलोड करा."
+            exit 1
           fi
-          ls -la assets
+
+          cp "$LOGO_SRC" assets/StayFinder_Khamgaon_Logo.png
+          cp "$LOGO_SRC" assets/icon.png
+          cp "$LOGO_SRC" assets/icon_android.png
+          cp "$LOGO_SRC" assets/splash.png
+          cp "$LOGO_SRC" assets/splash_android.png
+
+          echo "Logo stuck successfully from: $LOGO_SRC"
+          ls -la assets/
+
+      - name: Install Flet & Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flet supabase openpyxl pillow
 
       - name: Build Android APK
-        uses: flet-dev/flet-build-action@v1
-        with:
-          target: apk
-          runner-python-version: "3.12"
-          bundled-python-version: "3.12"
-          build-number: ${{ github.run_number }}
-
-      - name: Verify APK output
         run: |
-          ls -la build/apk/ || true
+          flet build apk --yes --org com.stayfinder --project stayfinder_khamgaon
 
-      - name: Upload APK artifact
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: stayfinder-android-apk
+          name: StayFinder-Khamgaon-APK
           path: build/apk/*.apk
           if-no-files-found: error
