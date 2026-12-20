@@ -27,11 +27,11 @@ jobs:
           pip install -r requirements.txt
           which flet || find / -name flet 2>/dev/null || true
 
-      - name: Prepare app icon path
+      - name: Verify app icon in assets
         run: |
           mkdir -p assets
-          if [ -f "StayFinder_Khamgaon_Logo.png" ] && [ ! -f "assets/stayfinder_app_icon.png" ]; then
-            cp "StayFinder_Khamgaon_Logo.png" "assets/stayfinder_app_icon.png"
+          if [ ! -f "assets/StayFinder_Khamgaon_Logo.png" ] && [ -f "StayFinder_Khamgaon_Logo.png" ]; then
+            cp "StayFinder_Khamgaon_Logo.png" "assets/StayFinder_Khamgaon_Logo.png"
           fi
           ls -la assets
 
