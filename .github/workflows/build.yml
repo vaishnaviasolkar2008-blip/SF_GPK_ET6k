@@ -21,29 +21,29 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install Flet CLI & dependencies
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          flet --version || true
 
-      - name: Verify custom StayFinder logo in assets
+      - name: Ensure icon exists in assets
         run: |
           mkdir -p assets
-          if [ -f "StayFinder_Khamgaon_Logo.png" ]; then
+          if [ ! -f "assets/StayFinder_Khamgaon_Logo.png" ] && [ -f "StayFinder_Khamgaon_Logo.png" ]; then
             cp -f "StayFinder_Khamgaon_Logo.png" "assets/StayFinder_Khamgaon_Logo.png"
           fi
+          if [ -f "assets/StayFinder_Khamgaon_Logo.png" ] && [ ! -f "assets/stayfinder_app_icon.png" ]; then
+            cp -f "assets/StayFinder_Khamgaon_Logo.png" "assets/stayfinder_app_icon.png"
+          fi
           ls -la assets
-          test -f "assets/StayFinder_Khamgaon_Logo.png"
 
       - name: Build Android APK
-        run: |
-          ICON_PATH="assets/StayFinder_Khamgaon_Logo.png"
-          flet build apk . \
-            --project "StayFinder Khamgaon" \
-            --org "com.stayfinder.khamgaon" \
-            --build-number "${{ github.run_number }}" \
-            --icon "$ICON_PATH"
+        uses: flet-dev/flet-build-action@v1
+        with:
+          target: apk
+          runner-python-version: "3.12"
+          bundled-python-version: "3.12"
+          build-number: ${{ github.run_number }}
 
       - name: Verify APK output
         run: |
