@@ -14,7 +14,7 @@ dependencies = [
 org = "com.stayfinder.khamgaon"
 product = "StayFinder Khamgaon"
 module = "main"
-assets_dir = "."
+assets_dir = "assets"
 
 [tool.flet.android]
 icon = "StayFinder_Khamgaon_Logo.png"
