@@ -47,7 +47,7 @@ jobs:
       - name: Build Android APK with Flet
         shell: bash
         run: |
-          flet build apk main.py \
+          flet build apk . \
             --product "StayFinder Khamgaon" \
             --org "com.stayfinder.khamgaon" \
             --build-number 1 \
