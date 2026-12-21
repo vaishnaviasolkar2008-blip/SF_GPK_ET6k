@@ -53,8 +53,9 @@ jobs:
             --build-number 1 \
             --build-version "1.0.0" \
             --include-packages flet_permission_handler \
-            --permissions camera internet access_network_state read_media_images read_external_storage write_external_storage access_coarse_location access_fine_location \
+            --permissions camera location photo_library \
             --android-adaptive-icon-background "#FFFFFF" \
+            --yes \
             --verbose
 
       - name: Upload APK artifact
