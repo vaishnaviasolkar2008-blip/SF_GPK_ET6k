@@ -52,9 +52,7 @@ jobs:
             --org "com.stayfinder.khamgaon" \
             --build-number 1 \
             --build-version "1.0.0" \
-            --include-packages flet_permission_handler \
             --permissions camera location photo_library \
-            --android-adaptive-icon-background "#FFFFFF" \
             --yes \
             --verbose
 
