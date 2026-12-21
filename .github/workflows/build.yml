@@ -1,36 +1,65 @@
-name: Build StayFinder APK
+name: Build StayFinder Android APK
 
 on:
   push:
-    branches: [main, master]
+    branches: [ "main" ]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  build-apk:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - uses: subosito/flutter-action@v2
+          cache: "pip"
+
+      - name: Set up Java (JDK 17)
+        uses: actions/setup-java@v4
         with:
-          channel: stable
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
+          distribution: "temurin"
           java-version: "17"
-      - name: Sync icon & entry
+
+      - name: Verify logo asset and entry file
+        shell: bash
         run: |
-          [ -f main.py ] || [ ! -f SF315_8.py ] || cp SF315_8.py main.py
-          src="assets/StayFinder_Khamgaon_Logo.png"
-          [ -f "$src" ] || src="assets/stayfinder_app_icon.png"
-          for dst in assets/icon.png assets/icon_android.png assets/splash.png assets/splash_android.png; do
-            [ "$src" != "$dst" ] && cp -f "$src" "$dst" || true
-          done
-      - run: pip install flet supabase openpyxl pillow
-      - run: flet build apk --yes --org com.stayfinder --project stayfinder_khamgaon
-      - uses: actions/upload-artifact@v4
+          ls -la assets/
+          test -f "assets/StayFinder_House_Logo_Android.png"
+          if [ ! -f "main.py" ] && [ -f "SF315_15_2.py" ]; then
+            cp SF315_15_2.py main.py
+          fi
+          test -f "main.py"
+
+      - name: Install Python dependencies
+        shell: bash
+        run: |
+          python -m pip install --upgrade pip
+          pip install --upgrade flet supabase openpyxl pillow requests
+
+      - name: Build Android APK with Flet
+        shell: bash
+        run: |
+          flet build apk main.py \
+            --product "StayFinder Khamgaon" \
+            --org "com.stayfinder.khamgaon" \
+            --build-number 1 \
+            --build-version "1.0.0" \
+            --include-packages flet_permission_handler \
+            --permissions camera internet access_network_state read_media_images read_external_storage write_external_storage access_coarse_location access_fine_location \
+            --android-adaptive-icon-background "#FFFFFF" \
+            --verbose
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
         with:
           name: StayFinder-Khamgaon-APK
           path: build/apk/*.apk
+          if-no-files-found: error
