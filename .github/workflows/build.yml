@@ -25,7 +25,7 @@ jobs:
       - name: Set up Java (JDK 17)
         uses: actions/setup-java@v4
         with:
-          distribution: "temurin"
+          distribution: temurin
           java-version: "17"
 
       - name: Verify logo asset and entry file
@@ -42,7 +42,11 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          pip install --upgrade flet supabase openpyxl pillow requests
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          else
+            pip install flet==1.1.4 supabase openpyxl pillow requests
+          fi
 
       - name: Build Android APK with Flet
         shell: bash
