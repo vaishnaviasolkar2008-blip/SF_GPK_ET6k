@@ -37,30 +37,39 @@ jobs:
             pip install flet==1.1.4 flet-camera==1.1.4 flet-permission-handler supabase openpyxl pillow requests
           fi
 
-      - name: Build Android APK with Flet
+      - name: Prepare logo assets for Flet build
         shell: bash
         run: |
-          ICON_FLAG=""
+          mkdir -p assets
+          LOGO_SRC=""
           for f in "assets/stayfinder_app_icon.png" "assets/StayFinder_House_Logo_Android.png" "assets/StayFinder_Khamgaon_Logo.png"; do
             if [ -f "$f" ]; then
-              ICON_FLAG="--icon $f"
-              echo "Using app icon: $f"
+              LOGO_SRC="$f"
               break
             fi
           done
+          if [ -n "$LOGO_SRC" ]; then
+            echo "Found logo: $LOGO_SRC"
+            [ ! -f "assets/stayfinder_app_icon.png" ] && cp "$LOGO_SRC" "assets/stayfinder_app_icon.png" || true
+            [ ! -f "assets/StayFinder_House_Logo_Android.png" ] && cp "$LOGO_SRC" "assets/StayFinder_House_Logo_Android.png" || true
+          else
+            echo "No logo file found in assets/"
+          fi
 
+      - name: Build Android APK with Flet
+        shell: bash
+        run: |
           flet build apk . \
             --product "StayFinder Khamgaon" \
             --org "com.stayfinder.khamgaon" \
             --build-number 1 \
             --build-version "1.0.0" \
-            $ICON_FLAG \
             --permissions camera location photo_library \
             --android-permissions android.permission.CAMERA=true \
             --yes \
             --verbose
 
-      - name: Sync custom Android files if Flutter project exists
+      - name: Sync custom Android files & icon if Flutter project exists
         shell: bash
         run: |
           if [ -d "build/flutter/android/app/src/main" ]; then
@@ -72,6 +81,11 @@ jobs:
             [ -f "android/app/src/main/res/xml/file_paths.xml" ] && \
               cp "android/app/src/main/res/xml/file_paths.xml" \
                  "build/flutter/android/app/src/main/res/xml/file_paths.xml"
+            for mip in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              if [ -d "build/flutter/android/app/src/main/res/$mip" ] && [ -f "assets/stayfinder_app_icon.png" ]; then
+                cp "assets/stayfinder_app_icon.png" "build/flutter/android/app/src/main/res/$mip/ic_launcher.png" || true
+              fi
+            done
           else
             echo "Flet managed Flutter dir not exposed at build/flutter/android; skipping raw copy."
           fi
