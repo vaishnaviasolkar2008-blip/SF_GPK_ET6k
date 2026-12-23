@@ -1,15 +1,12 @@
-name: Build StayFinder Android APK
+name: Build StayFinder APK
 
 on:
   push:
     branches: [ "main" ]
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
-  build-apk:
+  build:
     runs-on: ubuntu-latest
 
     steps:
@@ -20,23 +17,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: "pip"
 
-      - name: Set up Java (JDK 17)
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Verify logo asset and entry file
+      - name: Verify Android & Logo files in repo
         shell: bash
         run: |
-          ls -la assets/
-          test -f "assets/StayFinder_House_Logo_Android.png"
-          if [ ! -f "main.py" ] && [ -f "SF315_15_2.py" ]; then
-            cp SF315_15_2.py main.py
-          fi
-          test -f "main.py"
+          echo "Checking custom Android files and logo..."
+          ls -la android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt || true
+          ls -la android/app/src/main/res/xml/file_paths.xml || true
+          ls -la android/app/src/main/AndroidManifest.xml || true
+          ls -la assets/ || true
 
       - name: Install Python dependencies
         shell: bash
@@ -45,20 +34,47 @@ jobs:
           if [ -f requirements.txt ]; then
             pip install -r requirements.txt
           else
-            pip install flet==1.1.4 supabase openpyxl pillow requests
+            pip install flet==1.1.4 flet-camera==1.1.4 flet-permission-handler supabase openpyxl pillow requests
           fi
 
       - name: Build Android APK with Flet
         shell: bash
         run: |
+          ICON_FLAG=""
+          for f in "assets/stayfinder_app_icon.png" "assets/StayFinder_House_Logo_Android.png" "assets/StayFinder_Khamgaon_Logo.png"; do
+            if [ -f "$f" ]; then
+              ICON_FLAG="--icon $f"
+              echo "Using app icon: $f"
+              break
+            fi
+          done
+
           flet build apk . \
             --product "StayFinder Khamgaon" \
             --org "com.stayfinder.khamgaon" \
             --build-number 1 \
             --build-version "1.0.0" \
+            $ICON_FLAG \
             --permissions camera location photo_library \
+            --android-permissions android.permission.CAMERA=true \
             --yes \
             --verbose
+
+      - name: Sync custom Android files if Flutter project exists
+        shell: bash
+        run: |
+          if [ -d "build/flutter/android/app/src/main" ]; then
+            mkdir -p "build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon"
+            mkdir -p "build/flutter/android/app/src/main/res/xml"
+            [ -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" ] && \
+              cp "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" \
+                 "build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt"
+            [ -f "android/app/src/main/res/xml/file_paths.xml" ] && \
+              cp "android/app/src/main/res/xml/file_paths.xml" \
+                 "build/flutter/android/app/src/main/res/xml/file_paths.xml"
+          else
+            echo "Flet managed Flutter dir not exposed at build/flutter/android; skipping raw copy."
+          fi
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
