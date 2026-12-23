@@ -32,6 +32,7 @@ jobs:
       - name: Verify Android & Logo files in repo
         shell: bash
         run: |
+          test -f requirements.txt || { echo "ERROR: requirements.txt missing in repo root"; exit 1; }
           echo "Checking custom Android files and logo..."
           ls -la android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt || true
           ls -la android/app/src/main/res/xml/file_paths.xml || true
@@ -42,11 +43,8 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          if [ -f requirements.txt ]; then
-            pip install -r requirements.txt
-          else
-            pip install flet==1.1.4 flet-camera==1.1.4 flet-permission-handler supabase openpyxl pillow requests
-          fi
+          pip install -r requirements.txt
+          python -m pip show flet flet-camera flet-permission-handler || true
 
       - name: Accept Android SDK licenses (if Flutter/SDK present)
         shell: bash
