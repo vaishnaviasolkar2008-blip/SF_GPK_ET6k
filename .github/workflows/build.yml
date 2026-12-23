@@ -18,6 +18,17 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Cache Gradle & Pub dependencies
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.pub-cache
+          key: stayfinder-gradle-pub-${{ runner.os }}-${{ hashFiles('requirements.txt', 'pyproject.toml') }}
+          restore-keys: |
+            stayfinder-gradle-pub-${{ runner.os }}-
+
       - name: Verify Android & Logo files in repo
         shell: bash
         run: |
@@ -56,18 +67,29 @@ jobs:
             echo "No logo file found in assets/"
           fi
 
-      - name: Build Android APK with Flet
+      - name: Build Android APK with Flet (with retry)
         shell: bash
         run: |
-          flet build apk . \
-            --product "StayFinder Khamgaon" \
-            --org "com.stayfinder.khamgaon" \
-            --build-number 1 \
-            --build-version "1.0.0" \
-            --permissions camera location photo_library \
-            --android-permissions android.permission.CAMERA=true \
-            --yes \
-            --verbose
+          export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
+          attempt=1
+          max_attempts=3
+          until [ $attempt -gt $max_attempts ]; do
+            echo "Build attempt $attempt of $max_attempts..."
+            if flet build apk . \
+              --product "StayFinder Khamgaon" \
+              --org "com.stayfinder.khamgaon" \
+              --build-number 1 \
+              --build-version "1.0.0" \
+              --permissions camera location photo_library \
+              --android-permissions android.permission.CAMERA=true \
+              --yes \
+              --verbose; then
+              break
+            fi
+            attempt=$((attempt + 1))
+            [ $attempt -le $max_attempts ] && sleep 15
+          done
+          [ $attempt -gt $max_attempts ] && exit 1
 
       - name: Sync custom Android files & icon if Flutter project exists
         shell: bash
