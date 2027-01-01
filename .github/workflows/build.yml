@@ -111,7 +111,6 @@ jobs:
             if flet build apk . \
               --product "StayFinder Khamgaon" \
               --org "com.stayfinder.khamgaon" \
-              --icon "assets/stayfinder_app_icon.png" \
               --build-number 3 \
               --build-version "1.0.2" \
               --permissions camera location photo_library \
