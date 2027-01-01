@@ -111,8 +111,8 @@ jobs:
             if flet build apk . \
               --product "StayFinder Khamgaon" \
               --org "com.stayfinder.khamgaon" \
-              --build-number 3 \
-              --build-version "1.0.2" \
+              --build-number 4 \
+              --build-version "1.0.3" \
               --permissions camera location photo_library \
               --android-permissions android.permission.CAMERA=true \
               --yes \
@@ -127,38 +127,56 @@ jobs:
             [ $attempt -le $max_attempts ] && sleep 15
           done
 
+      - name: Sync house logo, XML & MainActivity.kt and rebuild signed APK
+        shell: bash
+        run: |
+          APP_RES="build/flutter/android/app/src/main/res"
+          if [ -d "$APP_RES" ]; then
+            for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              if [ -d "$APP_RES/$folder" ]; then
+                cp -f "build/icon_res/$folder/ic_launcher.png" "$APP_RES/$folder/ic_launcher.png" || true
+                cp -f "build/icon_res/$folder/ic_launcher_round.png" "$APP_RES/$folder/ic_launcher_round.png" || true
+                cp -f "build/icon_res/$folder/ic_launcher_foreground.png" "$APP_RES/$folder/ic_launcher_foreground.png" || true
+              fi
+            done
+
+            mkdir -p "$APP_RES/values" "$APP_RES/mipmap-anydpi-v26" "$APP_RES/xml"
+            cat > "$APP_RES/values/sf_icon_colors.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="sf_ic_bg">#FFFFFF</color>
+          </resources>
+          EOF
+
+            cat > "$APP_RES/mipmap-anydpi-v26/ic_launcher.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/sf_ic_bg"/>
+              <foreground android:mipmap="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+            cp -f "$APP_RES/mipmap-anydpi-v26/ic_launcher.xml" "$APP_RES/mipmap-anydpi-v26/ic_launcher_round.xml" || true
+
+            if [ -f "android/app/src/main/res/xml/file_paths.xml" ]; then
+              cp -f "android/app/src/main/res/xml/file_paths.xml" "$APP_RES/xml/file_paths.xml"
+            fi
+
+            KT_DST="build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt"
+            if [ -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" ]; then
+              mkdir -p "$(dirname "$KT_DST")"
+              cp -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" "$KT_DST"
+            fi
+
+            export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
+            (cd build/flutter/android && ./gradlew assembleRelease --no-daemon) || true
+          fi
+
       - name: Collect built APKs into build/apk
         shell: bash
         run: |
           mkdir -p build/apk
           find build -path "build/apk" -prune -o -type f -name "*.apk" -exec cp -f {} build/apk/ \;
           ls -lh build/apk/
-
-      - name: Patch house logo PNGs inside APK archive
-        shell: bash
-        run: |
-          python - << 'PY'
-          import glob, os, shutil, zipfile
-
-          for apk_path in glob.glob("build/apk/*.apk"):
-              tmp_zip = apk_path + ".tmp"
-              with zipfile.ZipFile(apk_path, "r") as zin, zipfile.ZipFile(tmp_zip, "w", zipfile.ZIP_DEFLATED) as zout:
-                  replaced = set()
-                  for item in zin.infolist():
-                      data = zin.read(item.filename)
-                      norm = item.filename.replace("\\", "/")
-                      if norm.startswith("res/mipmap-") and norm.endswith(("/ic_launcher.png", "/ic_launcher_round.png", "/ic_launcher_foreground.png")):
-                          parts = norm.split("/")
-                          folder, fname = parts[1], parts[-1]
-                          src_png = os.path.join("build/icon_res", folder, fname)
-                          if os.path.exists(src_png):
-                              with open(src_png, "rb") as f:
-                                  data = f.read()
-                              replaced.add(norm)
-                      zout.writestr(item, data)
-                  print(f"Patched {len(replaced)} mipmap entries in {apk_path}")
-              shutil.move(tmp_zip, apk_path)
-          PY
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
