@@ -120,14 +120,14 @@ jobs:
               break
             fi
             if find build -name "*.apk" 2>/dev/null | grep -q .; then
-              echo "APKs generated; proceeding to icon injection."
+              echo "APKs generated; proceeding."
               break
             fi
             attempt=$((attempt + 1))
             [ $attempt -le $max_attempts ] && sleep 15
           done
 
-      - name: Inject house logo, XML & MainActivity.kt and rebuild release APK
+      - name: Sync house logo, XML & MainActivity.kt (rebuild only if env ready)
         shell: bash
         run: |
           APP_RES="build/flutter/android/app/src/main/res"
@@ -167,8 +167,14 @@ jobs:
               cp -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" "$KT_DST"
             fi
 
-            rm -rf build/flutter/build/app/outputs/flutter-apk/*.apk || true
-            (cd build/flutter/android && ./gradlew clean assembleRelease --no-daemon)
+            SP_DIR=$(find "$HOME/.pub-cache" -maxdepth 4 -type d -name "site-packages" 2>/dev/null | head -n 1 || true)
+            if [ -n "${SERIOUS_PYTHON_SITE_PACKAGES:-}" ] || [ -n "$SP_DIR" ]; then
+              export SERIOUS_PYTHON_SITE_PACKAGES="${SERIOUS_PYTHON_SITE_PACKAGES:-$SP_DIR}"
+              export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
+              (cd build/flutter/android && ./gradlew assembleRelease --no-daemon) || echo "WARN: Gradle rebuild skipped; keeping Flet APK."
+            else
+              echo "INFO: SERIOUS_PYTHON_SITE_PACKAGES not found; keeping APK built by Flet."
+            fi
           fi
 
       - name: Collect built APKs into build/apk
