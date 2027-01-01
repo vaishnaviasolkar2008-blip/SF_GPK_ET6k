@@ -131,6 +131,7 @@ jobs:
         shell: bash
         run: |
           APP_RES="build/flutter/android/app/src/main/res"
+          REBUILT=0
           if [ -d "$APP_RES" ]; then
             for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
               if [ -d "$APP_RES/$folder" ]; then
@@ -167,21 +168,26 @@ jobs:
               cp -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" "$KT_DST"
             fi
 
-            SP_DIR=$(find "$HOME/.pub-cache" -maxdepth 4 -type d -name "site-packages" 2>/dev/null | head -n 1 || true)
+            SP_DIR=$(find "$HOME/.pub-cache" build -maxdepth 5 -type d -name "site-packages" 2>/dev/null | head -n 1 || true)
             if [ -n "${SERIOUS_PYTHON_SITE_PACKAGES:-}" ] || [ -n "$SP_DIR" ]; then
               export SERIOUS_PYTHON_SITE_PACKAGES="${SERIOUS_PYTHON_SITE_PACKAGES:-$SP_DIR}"
               export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.jvmargs=-Xmx3g"
-              (cd build/flutter/android && ./gradlew assembleRelease --no-daemon) || echo "WARN: Gradle rebuild skipped; keeping Flet APK."
+              if (cd build/flutter/android && ./gradlew assembleRelease --no-daemon); then
+                REBUILT=1
+              else
+                echo "WARN: Gradle rebuild failed; keeping Flet APK."
+              fi
             else
               echo "INFO: SERIOUS_PYTHON_SITE_PACKAGES not found; keeping APK built by Flet."
             fi
           fi
+          echo "REBUILT=$REBUILT"
 
       - name: Collect built APKs into build/apk
         shell: bash
         run: |
           mkdir -p build/apk
-          find build -type f -name "*.apk" -exec cp -f {} build/apk/ \;
+          find build -path "build/apk" -prune -o -type f -name "*.apk" -exec cp -f {} build/apk/ \;
           ls -lh build/apk/
 
       - name: Upload APK artifact
