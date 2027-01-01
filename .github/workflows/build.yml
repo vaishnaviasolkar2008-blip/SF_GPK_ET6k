@@ -29,22 +29,19 @@ jobs:
           restore-keys: |
             stayfinder-gradle-pub-${{ runner.os }}-
 
-      - name: Verify required files & logo
+      - name: Verify required files
         shell: bash
         run: |
           test -f main.py || { echo "ERROR: main.py missing in repo root"; exit 1; }
           test -f requirements.txt || { echo "ERROR: requirements.txt missing in repo root"; exit 1; }
           test -f pyproject.toml || { echo "ERROR: pyproject.toml missing in repo root"; exit 1; }
-          ls -la assets/ || true
-          ls -la android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt || true
-          ls -la android/app/src/main/res/xml/file_paths.xml || true
 
       - name: Install Python dependencies
         shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          python -m pip show flet flet-camera flet-permission-handler supabase openpyxl pillow requests || true
+          python -m pip install pillow
 
       - name: Accept Android SDK licenses
         shell: bash
@@ -56,24 +53,52 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
           fi
 
-      - name: Prepare logo assets for Flet build (1024x1024 safe-zone)
+      - name: Prepare 1024x1024 house logo & mipmap assets
         shell: bash
         run: |
-          mkdir -p assets
-          LOGO_SRC=""
+          mkdir -p assets build/icon_res
+          SRC=""
           for f in "assets/stayfinder_app_icon.png" "assets/StayFinder_Khamgaon_Logo.png" "assets/StayFinder_House_Logo_Android.png"; do
             if [ -f "$f" ]; then
-              LOGO_SRC="$f"
+              SRC="$f"
               break
             fi
           done
-          if [ -n "$LOGO_SRC" ]; then
-            echo "Using master logo: $LOGO_SRC"
-            [ ! -f "assets/stayfinder_app_icon.png" ] && cp "$LOGO_SRC" "assets/stayfinder_app_icon.png" || true
-            [ ! -f "assets/StayFinder_Khamgaon_Logo.png" ] && cp "$LOGO_SRC" "assets/StayFinder_Khamgaon_Logo.png" || true
-          else
-            echo "WARNING: No logo PNG found in assets/"
-          fi
+          test -n "$SRC" || { echo "ERROR: No logo PNG found in assets/"; exit 1; }
+          cp -f "$SRC" "assets/stayfinder_app_icon.png"
+          cp -f "$SRC" "assets/StayFinder_Khamgaon_Logo.png"
+
+          python - << 'PY'
+          import os
+          from PIL import Image
+
+          src = "assets/stayfinder_app_icon.png"
+          raw = Image.open(src).convert("RGBA")
+
+          bg_white = Image.new("RGBA", (1024, 1024), (255, 255, 255, 255))
+          fg_size = int(1024 * 0.72)
+          fg = raw.resize((fg_size, fg_size), Image.Resampling.LANCZOS)
+          offset = (1024 - fg_size) // 2
+          bg_white.alpha_composite(fg, (offset, offset))
+          bg_white.save("assets/stayfinder_app_icon.png")
+          bg_white.save("assets/StayFinder_Khamgaon_Logo.png")
+
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, px in sizes.items():
+              out_dir = os.path.join("build/icon_res", folder)
+              os.makedirs(out_dir, exist_ok=True)
+              icon_px = bg_white.resize((px, px), Image.Resampling.LANCZOS)
+              icon_px.save(os.path.join(out_dir, "ic_launcher.png"))
+              icon_px.save(os.path.join(out_dir, "ic_launcher_round.png"))
+              icon_px.save(os.path.join(out_dir, "ic_launcher_foreground.png"))
+          print("Generated white-background house logo mipmaps.")
+          PY
 
       - name: Build Android APK with Flet (with retry)
         shell: bash
@@ -86,8 +111,8 @@ jobs:
             if flet build apk . \
               --product "StayFinder Khamgaon" \
               --org "com.stayfinder.khamgaon" \
-              --build-number 1 \
-              --build-version "1.0.0" \
+              --build-number 2 \
+              --build-version "1.0.1" \
               --permissions camera location photo_library \
               --android-permissions android.permission.CAMERA=true \
               --yes \
@@ -95,32 +120,55 @@ jobs:
               break
             fi
             if find build -name "*.apk" 2>/dev/null | grep -q .; then
-              echo "APKs generated; proceeding to collect artifacts."
+              echo "APKs generated; proceeding to icon injection."
               break
             fi
             attempt=$((attempt + 1))
             [ $attempt -le $max_attempts ] && sleep 15
           done
 
-      - name: Sync custom Android files & mipmap icons
+      - name: Inject house logo, XML & MainActivity.kt and rebuild release APK
         shell: bash
         run: |
-          if [ -d "build/flutter/android/app/src/main" ]; then
-            mkdir -p "build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon"
-            mkdir -p "build/flutter/android/app/src/main/res/xml"
-            [ -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" ] && \
-              cp "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" \
-                 "build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt"
-            [ -f "android/app/src/main/res/xml/file_paths.xml" ] && \
-              cp "android/app/src/main/res/xml/file_paths.xml" \
-                 "build/flutter/android/app/src/main/res/xml/file_paths.xml"
-            if [ -f "assets/stayfinder_app_icon.png" ]; then
-              for mip in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
-                if [ -d "build/flutter/android/app/src/main/res/$mip" ]; then
-                  cp "assets/stayfinder_app_icon.png" "build/flutter/android/app/src/main/res/$mip/ic_launcher.png" || true
-                fi
-              done
+          APP_RES="build/flutter/android/app/src/main/res"
+          if [ -d "$APP_RES" ]; then
+            for folder in mipmap-mdpi mipmap-hdpi mipmap-xhdpi mipmap-xxhdpi mipmap-xxxhdpi; do
+              if [ -d "$APP_RES/$folder" ]; then
+                cp -f "build/icon_res/$folder/ic_launcher.png" "$APP_RES/$folder/ic_launcher.png" || true
+                cp -f "build/icon_res/$folder/ic_launcher_round.png" "$APP_RES/$folder/ic_launcher_round.png" || true
+                cp -f "build/icon_res/$folder/ic_launcher_foreground.png" "$APP_RES/$folder/ic_launcher_foreground.png" || true
+              fi
+            done
+
+            mkdir -p "$APP_RES/values" "$APP_RES/mipmap-anydpi-v26" "$APP_RES/xml"
+            cat > "$APP_RES/values/sf_icon_colors.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <color name="sf_ic_bg">#FFFFFF</color>
+          </resources>
+          EOF
+
+            cat > "$APP_RES/mipmap-anydpi-v26/ic_launcher.xml" << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/sf_ic_bg"/>
+              <foreground android:mipmap="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>
+          EOF
+            cp -f "$APP_RES/mipmap-anydpi-v26/ic_launcher.xml" "$APP_RES/mipmap-anydpi-v26/ic_launcher_round.xml" || true
+
+            if [ -f "android/app/src/main/res/xml/file_paths.xml" ]; then
+              cp -f "android/app/src/main/res/xml/file_paths.xml" "$APP_RES/xml/file_paths.xml"
             fi
+
+            KT_DST="build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt"
+            if [ -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" ]; then
+              mkdir -p "$(dirname "$KT_DST")"
+              cp -f "android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt" "$KT_DST"
+            fi
+
+            rm -rf build/flutter/build/app/outputs/flutter-apk/*.apk || true
+            (cd build/flutter/android && ./gradlew clean assembleRelease --no-daemon)
           fi
 
       - name: Collect built APKs into build/apk
