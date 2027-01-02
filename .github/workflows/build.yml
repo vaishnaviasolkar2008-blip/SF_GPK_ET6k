@@ -111,8 +111,8 @@ jobs:
             if flet build apk . \
               --product "StayFinder Khamgaon" \
               --org "com.stayfinder.khamgaon" \
-              --build-number 4 \
-              --build-version "1.0.3" \
+              --build-number 5 \
+              --build-version "1.0.4" \
               --permissions camera location photo_library \
               --android-permissions android.permission.CAMERA=true \
               --yes \
@@ -159,6 +159,10 @@ jobs:
 
             if [ -f "android/app/src/main/res/xml/file_paths.xml" ]; then
               cp -f "android/app/src/main/res/xml/file_paths.xml" "$APP_RES/xml/file_paths.xml"
+            fi
+
+            if [ -f "android/app/src/main/AndroidManifest.xml" ]; then
+              cp -f "android/app/src/main/AndroidManifest.xml" "build/flutter/android/app/src/main/AndroidManifest.xml"
             fi
 
             KT_DST="build/flutter/android/app/src/main/kotlin/com/stayfinder/khamgaon/MainActivity.kt"
